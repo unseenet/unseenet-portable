@@ -6,7 +6,7 @@ name: versions
 # unseenet-portable#6). Nothing is built or released by this workflow.
 #
 # A pull request opened with this workflow's token does not start other
-# workflows: close and reopen it (or push to it) to run the build on it.
+# workflows, so the build is started on its branch here.
 on:
   schedule:
     - cron: "41 5 * * *"
@@ -15,6 +15,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write                         # to start the build
 
 jobs:
   bump:
@@ -35,6 +36,10 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          if git fetch -q origin bump-versions 2>/dev/null && git diff --quiet FETCH_HEAD -- versions.toml &&
+             [ -n "$(gh pr list --head bump-versions --state open --json number -q '.[].number')" ]; then
+            echo "the pull request already says this"; exit 0
+          fi
           git switch -C bump-versions
           git commit -qam "Bump versions.toml: $SUMMARY"
           git push -qf origin bump-versions
@@ -43,3 +48,4 @@ jobs:
 
           Merge, then tag this repository (\`v<core version>\`, or \`v<core version>.postN\` for newer clients on the same core) to release the bundle."
           fi
+          gh workflow run build.yml --ref bump-versions -f publish=artifact

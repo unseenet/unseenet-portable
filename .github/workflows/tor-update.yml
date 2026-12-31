@@ -2,9 +2,10 @@ name: tor-update
 # Tor gets security releases, and the portable builds carry Tor inside: a fix
 # should reach the sticks soon. Every day, check for a newer stable Tor Expert
 # Bundle; if there is one, open a pull request that pins it in
-# tools/tor-version.txt. Its build is the test (every platform built and
-# self-tested with the new Tor); merging it releases a rebuild of the bundle,
-# vX.Y.Z.postN (post-release.yml).
+# tools/tor-version.txt - or bring the open one up to date: there is only ever
+# one, from the branch tor-update. Its build is the test (every platform built and
+# self-tested with the new Tor) and is started here; a maintainer merges it, which
+# releases a rebuild of the bundle, vX.Y.Z.postN (post-release.yml).
 on:
   schedule:
     - cron: "17 6 * * *"
@@ -13,6 +14,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write                         # to start the build
 
 jobs:
   check:
@@ -36,20 +38,29 @@ jobs:
           LATEST: ${{ steps.check.outputs.latest }}
           PINNED: ${{ steps.check.outputs.pinned }}
         run: |
-          BRANCH="tor-$LATEST"
-          if git ls-remote --exit-code origin "refs/heads/$BRANCH" >/dev/null; then
-            echo "a pull request for Tor $LATEST exists"; exit 0
+          BRANCH=tor-update
+          if [ "$(git fetch -q origin "$BRANCH" 2>/dev/null && git show FETCH_HEAD:tools/tor-version.txt)" = "$LATEST" ] &&
+             [ -n "$(gh pr list --head "$BRANCH" --state open --json number -q '.[].number')" ]; then
+            echo "the pull request already has Tor $LATEST"; exit 0
           fi
           echo "$LATEST" > tools/tor-version.txt
           git config user.name "github-actions[bot]"
-          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$BRANCH"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$BRANCH"
           git commit -qam "Tor $LATEST (was $PINNED)"
-          git push -q origin "$BRANCH"
-          gh pr create --head "$BRANCH" --title "Tor $LATEST" --body "A newer stable Tor Expert Bundle is out: $LATEST (pinned: $PINNED).
+          git push -qf origin "$BRANCH"
+          cat > "$RUNNER_TEMP/body.md" <<BODY
+          A newer stable Tor Expert Bundle is out: $LATEST (pinned: $PINNED).
 
-          Tor's security fixes should reach the sticks soon. This pull request pins it; merging it releases a rebuild of the bundle (\`vX.Y.Z.postN\`, the same Unseenet with the new Tor) through *post-release*.
+          Tor's security fixes should reach the sticks soon, and dist.torproject.org keeps only the newest one, so nothing can be built with $PINNED any more. This pull request pins the new one; merging it releases a rebuild of the bundle (\`vX.Y.Z.postN\`, the same Unseenet with the new Tor) through *post-release*.
 
-          A pull request opened by this workflow does not start the build by itself: close and reopen it (or push to it) to build and self-test every platform with the new Tor before merging.
+          The build of this branch has been started: every platform, built and self-tested with the new Tor. Wait for it to be green before merging.
 
-          Tor's release notes: https://blog.torproject.org/"
+          Tor's release notes: https://blog.torproject.org/
+          BODY
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number -q '.[].number')" ]; then
+            gh pr edit "$BRANCH" --title "Tor $LATEST" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --head "$BRANCH" --title "Tor $LATEST" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          gh workflow run build.yml --ref "$BRANCH" -f publish=artifact
