@@ -6,6 +6,11 @@ All notable changes to unseenet-portable are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-31
+
+Unseenet 0.7.1 with the terminal client 0.5.0 and the graphical client 0.6.0, and Tor from
+the Tor Expert Bundle 16.0.4 (was 16.0) (#35).
+
 ### Added
 
 - **The graphical client's zips can be updated in place** (unseenet/unseenet#264): they carry
