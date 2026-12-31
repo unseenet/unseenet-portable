@@ -147,7 +147,9 @@ jobs:
         if: matrix.platform == 'macos-x86_64'
         shell: bash
         run: |
-          brew install gmp cmake
+          # what the runner has is enough. Homebrew has no ready-made packages for Intel Macs
+          # any more, so an upgrade of cmake is compiled from source (#35)
+          for f in gmp cmake; do brew list --versions "$f" || brew install "$f"; done
           BUILD_VDF_CLIENT=N pip install --no-binary chiavdf "chiavdf>=1.1"
       - uses: actions/checkout@v4
         with:
@@ -225,7 +227,9 @@ jobs:
         if: matrix.platform == 'macos-x86_64'
         shell: bash
         run: |
-          brew install gmp cmake
+          # what the runner has is enough. Homebrew has no ready-made packages for Intel Macs
+          # any more, so an upgrade of cmake is compiled from source (#35)
+          for f in gmp cmake; do brew list --versions "$f" || brew install "$f"; done
           BUILD_VDF_CLIENT=N pip install --no-binary chiavdf "chiavdf>=1.1"
       - name: Install
         shell: bash
